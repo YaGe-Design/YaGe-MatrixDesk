@@ -1,8 +1,8 @@
 {
   "name": "yage-matrixdesk-workspace",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
-  "description": "鸭哥开源 · 矩阵指纹工作台 (YaGe MatrixDesk) 开源构建工程",
+  "description": "鸭哥开源 · 电脑矩阵指纹工作台 (YaGe MatrixDesk) 三端开源构建工程 (Windows / macOS / Linux)",
   "scripts": {
     "install:app": "npm --prefix src install",
     "pack:asar": "node scripts/pack-asar.mjs"

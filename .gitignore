@@ -2,6 +2,7 @@
 node_modules/
 src/node_modules/
 dist/
+dist-release/
 stage/
 *.asar
 *.asar.unpacked/

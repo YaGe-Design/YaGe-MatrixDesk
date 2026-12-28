@@ -3,6 +3,8 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { build1000Catalog } = require("./fury-gpu-catalog.js");
+const { buildMac1000Catalog, buildLinux1000Catalog } = require("./macos-persona-catalog.js");
+const { IS_MAC, IS_LINUX } = require("./platform-compat.js");
 
 const PROBED_FONTS = [
   "Bahnschrift", "Calibri", "Cambria", "Candara", "Consolas", "Constantia",
@@ -129,8 +131,22 @@ function loadBaseTemplates() {
 function loadPersonas() {
   if (cachedCatalog200) return cachedCatalog200;
   const baseMap = loadBaseTemplates();
-  const expanded = build1000Catalog(baseMap);
-  cachedCatalog200 = expanded.length ? expanded : Object.values(baseMap);
+  if (IS_MAC) {
+    const macTemplates = new Map(Object.entries(baseMap));
+    const macExpanded = buildMac1000Catalog(macTemplates);
+    cachedCatalog200 = macExpanded.length ? macExpanded : Object.values(baseMap);
+    return cachedCatalog200;
+  }
+  if (IS_LINUX) {
+    cachedCatalog200 = buildLinux1000Catalog();
+    return cachedCatalog200;
+  }
+  const winBase = {};
+  for (const [k, v] of Object.entries(baseMap)) {
+    if (String(v?.os?.name || "").toLowerCase() !== "macos") winBase[k] = v;
+  }
+  const expanded = build1000Catalog(winBase);
+  cachedCatalog200 = expanded.length ? expanded : Object.values(winBase);
   return cachedCatalog200;
 }
 
@@ -194,10 +210,21 @@ function chromeBrandList(major, versionStr, full) {
   return out;
 }
 
-function hiddenFontsForWindows(presentFonts, uiLocale = "en-US") {
+const WIN_ONLY_FONTS = [
+  "Bahnschrift", "Calibri", "Cambria", "Candara", "Consolas", "Constantia",
+  "Corbel", "Ebrima", "Gadugi", "Leelawadee UI", "Malgun Gothic",
+  "Microsoft JhengHei", "Microsoft YaHei", "MS Gothic", "MV Boli",
+  "Nirmala UI", "Segoe UI", "Segoe UI Emoji", "Segoe UI Variable",
+  "Sitka", "Sylfaen", "Yu Gothic"
+];
+
+function hiddenFontsForPersona(presentFonts, uiLocale = "en-US", personaOsName = "Windows") {
   const lower = new Set((presentFonts || []).map((f) => String(f).toLowerCase()));
+  const isMacPersona = String(personaOsName || "").toLowerCase() === "macos";
   const hideCn = !/^zh\b/i.test(String(uiLocale || "en-US"));
-  const all = hideCn ? [...PROBED_FONTS, ...MAC_ONLY_FONTS, ...CN_HOST_ONLY_FONTS] : [...PROBED_FONTS, ...MAC_ONLY_FONTS];
+  const all = isMacPersona
+    ? (hideCn ? [...WIN_ONLY_FONTS, ...CN_HOST_ONLY_FONTS] : [...WIN_ONLY_FONTS])
+    : (hideCn ? [...PROBED_FONTS, ...MAC_ONLY_FONTS, ...CN_HOST_ONLY_FONTS] : [...PROBED_FONTS, ...MAC_ONLY_FONTS]);
   const out = [];
   const seen = new Set();
   for (const f of all) {
@@ -208,6 +235,10 @@ function hiddenFontsForWindows(presentFonts, uiLocale = "en-US") {
   }
   out.sort();
   return out;
+}
+
+function hiddenFontsForWindows(presentFonts, uiLocale = "en-US") {
+  return hiddenFontsForPersona(presentFonts, uiLocale, "Windows");
 }
 
 function jsHeapLimit(memoryGb) {
@@ -229,7 +260,10 @@ const LEGACY_SCREENS = [
 
 function resolveHardware(fp, seed64) {
   const baseTemplates = loadBaseTemplates();
-  const baseList = Object.values(baseTemplates);
+  const baseList = Object.values(baseTemplates).filter((t) => {
+    const isMacTpl = String(t?.os?.name || "").toLowerCase() === "macos";
+    return IS_MAC ? isMacTpl : !isMacTpl;
+  });
   const catalog = loadPersonas();
   let persona = null;
   let mode = "v2";
@@ -290,14 +324,16 @@ function deriveFuryCoreConfig(env, fp = {}, opts = {}) {
 
   // Screen: use persona's coherent desktop resolution by default, or custom / real monitor
   const useRealScreen = String(fp.screenMode || "").toLowerCase() === "real";
-  const taskbarPx = String(persona.os.ch_platform_version || "").startsWith("10.") ? 40 : 48;
+  const isMacPersona = String(persona.os?.name || "").toLowerCase() === "macos";
+  const isLinuxPersona = String(persona.os?.name || "").toLowerCase() === "linux";
+  const taskbarPx = isMacPersona ? 25 : isLinuxPersona ? 36 : (String(persona.os.ch_platform_version || "").startsWith("10.") ? 40 : 48);
   let scrW = hw.scr.width;
   let scrH = hw.scr.height;
   let scrDpr = hw.scr.dpr;
   if (fp.resolutionMode === "custom" && Number(fp.screenWidth) >= 1024 && Number(fp.screenHeight) >= 640) {
     scrW = Math.round(Number(fp.screenWidth));
     scrH = Math.round(Number(fp.screenHeight));
-    scrDpr = Number(fp.dpr) > 0 ? Number(fp.dpr) : 1.0;
+    scrDpr = Number(fp.dpr) > 0 ? Number(fp.dpr) : (isMacPersona ? 2 : 1.0);
   }
   // 强制与 Chromium 实际 --force-device-scale-factor 对齐，杜绝 1.0 vs 1.25 跨进程 OOPIF iframe（reCAPTCHA 等）20% 裁切与点击偏移
   if (Number(opts.forceDeviceScaleFactor) > 0) {
@@ -306,9 +342,9 @@ function deriveFuryCoreConfig(env, fp = {}, opts = {}) {
 
   const screenCfg = {
     colorDepth: persona.screen?.color_depth || 24,
-    chromeHeightDelta: persona.chrome_metrics?.outer_minus_inner_height || 87,
-    chromeWidthDelta: persona.chrome_metrics?.outer_minus_inner_width || 0,
-    scrollbarWidth: persona.chrome_metrics?.scrollbar_width || 15
+    chromeHeightDelta: persona.chrome_metrics?.outer_minus_inner_height ?? 87,
+    chromeWidthDelta: persona.chrome_metrics?.outer_minus_inner_width ?? 0,
+    scrollbarWidth: persona.chrome_metrics?.scrollbar_width ?? (isMacPersona ? 0 : 15)
   };
   if (!useRealScreen) {
     screenCfg.width = scrW;
@@ -379,11 +415,11 @@ function deriveFuryCoreConfig(env, fp = {}, opts = {}) {
     gpu: gpuCfg,
     audio: {
       sampleRate: persona.audio?.sample_rate || 48000,
-      baseLatency: persona.audio?.base_latency || 0.01,
-      outputLatency: persona.audio?.output_latency || 0.02
+      baseLatency: persona.audio?.base_latency ?? 0.01,
+      outputLatency: persona.audio?.output_latency ?? 0.02
     },
     fonts,
-    fontsHidden: hiddenFontsForWindows(fonts, uiLocale),
+    fontsHidden: hiddenFontsForPersona(fonts, uiLocale, persona.os?.name),
     netinfo: {
       effectiveType: "4g",
       downlink: 5.5,
@@ -421,7 +457,7 @@ function deriveFuryCoreConfig(env, fp = {}, opts = {}) {
     }
   };
 
-  if (!/^zh\b/i.test(uiLocale) && hasHostEnUsTts()) {
+  if (!isMacPersona && !isLinuxPersona && !/^zh\b/i.test(uiLocale) && hasHostEnUsTts()) {
     config.speech = { voices: US_WINDOWS_VOICES };
   }
 

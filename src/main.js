@@ -30,14 +30,16 @@ var import_node_path8 = __toESM(require("node:path"));
 var import_electron = require("electron");
 var import_node_fs = __toESM(require("node:fs"));
 var import_node_path = __toESM(require("node:path"));
+var import_node_os_compat = require("node:os");
+var platformCompat = require("./platform-compat.js");
 function readExternalConfig() {
-  try {
-    const exeDir = import_node_path.default.dirname(process.execPath);
-    const cfgFile = import_node_path.default.join(exeDir, "matrixdesk.config.json");
-    if (import_node_fs.default.existsSync(cfgFile)) {
-      return JSON.parse(import_node_fs.default.readFileSync(cfgFile, "utf8")) || {};
+  for (const cfgFile of platformCompat.resolvePortableConfigCandidates(process.execPath)) {
+    try {
+      if (cfgFile && import_node_fs.default.existsSync(cfgFile)) {
+        return JSON.parse(import_node_fs.default.readFileSync(cfgFile, "utf8")) || {};
+      }
+    } catch {
     }
-  } catch {
   }
   return {};
 }
@@ -48,23 +50,8 @@ function pickDataRoot() {
     return envRoot;
   }
   const cfg = readExternalConfig();
-  if (cfg.dataRoot && String(cfg.dataRoot).trim()) {
-    const raw = String(cfg.dataRoot).trim();
-    const exeDir = import_node_path.default.dirname(process.execPath);
-    const p = import_node_path.default.isAbsolute(raw) ? raw : import_node_path.default.resolve(exeDir, raw);
-    import_node_fs.default.mkdirSync(p, { recursive: true });
-    return p;
-  }
-  // 绿色免安装模式自动发现：若可执行文件上级存在 ../Data 目录则自动接管为本地数据目录
-  try {
-    const exeDir = import_node_path.default.dirname(process.execPath);
-    const portableData = import_node_path.default.resolve(exeDir, "..", "Data");
-    if (import_node_fs.default.existsSync(portableData)) {
-      import_node_fs.default.mkdirSync(portableData, { recursive: true });
-      return portableData;
-    }
-  } catch {
-  }
+  const portable = platformCompat.resolvePortableDataDir(process.execPath, cfg);
+  if (portable) return portable;
   const fallback = import_node_path.default.join(import_electron.app.getPath("userData"), "data");
   import_node_fs.default.mkdirSync(fallback, { recursive: true });
   return fallback;
@@ -1042,16 +1029,17 @@ var repo = {
     };
     const nextUniqueDevice = () => {
       const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      const prefix = platformCompat.IS_MAC ? "MacBook-" : platformCompat.IS_LINUX ? "ubuntu-" : "DESKTOP-";
       for (let t = 0; t < 32; t++) {
         let suffix = "";
         for (let j = 0; j < 7; j++) suffix += chars[import_node_crypto.default.randomInt(chars.length)];
-        const dev = `DESKTOP-${suffix}`;
+        const dev = `${prefix}${suffix}`;
         if (!usedDevices.has(dev)) {
           usedDevices.add(dev);
           return dev;
         }
       }
-      return "DESKTOP-" + import_node_crypto.default.randomBytes(4).toString("hex").toUpperCase().slice(0, 7);
+      return prefix + import_node_crypto.default.randomBytes(4).toString("hex").toUpperCase().slice(0, 7);
     };
     for (let i = 0; i < count; i++) {
       seq += 1;
@@ -1081,7 +1069,7 @@ var repo = {
           fp.deviceMemory = fp.memory;
           fp.screenWidth = picked.screen?.width || 1920;
           fp.screenHeight = picked.screen?.height || 1080;
-          fp.dpr = 1;
+          fp.dpr = platformCompat.IS_MAC ? (picked.screen?.device_pixel_ratio || 2) : 1;
           fp.webglVendorName = picked.gpu?.webgl_vendor || fp.webglVendorName || "";
           fp.webglRenderer = picked.gpu?.webgl_renderer || fp.webglRenderer || "";
         } else {
@@ -1118,7 +1106,7 @@ var repo = {
         JSON.stringify({ ...fp, userAgent: input.userAgent || fp.userAgent || null }),
         input.cookie || null,
         input.browser || "chrome",
-        input.os || "windows",
+        input.os || platformCompat.defaultHostOsTag(),
         input.userAgent || null,
         "idle",
         nowIso()
@@ -2744,6 +2732,7 @@ async function isLoopbackHost(host) {
 }
 function findTunnelPorts() {
   const out = /* @__PURE__ */ new Map();
+  if (!platformCompat.IS_WIN) return out;
   const script = [
     `Get-CimInstance Win32_Process -Filter "Name='TigerBrowser.exe'" | ForEach-Object {`,
     "  $e = [regex]::Match($_.CommandLine, 'user_data\\\\chrome\\\\([A-Za-z0-9]+)');",
@@ -2846,6 +2835,10 @@ async function pickFreePort() {
 }
 function kernelVersionInfo(exe) {
   const fullPath = String(exe || "");
+  if (platformCompat.IS_MAC) {
+    const macVer = platformCompat.readMacAppBundleVersion(fullPath);
+    if (macVer) return { major: macVer.split(".")[0], full: macVer };
+  }
   const pathVer = fullPath.match(/(\d{2,3}\.\d+\.\d+\.\d+)/);
   if (pathVer) return { major: pathVer[1].split(".")[0], full: pathVer[1] };
   const dir = import_node_path5.default.dirname(fullPath);
@@ -2862,7 +2855,7 @@ function kernelVersionInfo(exe) {
   }
   const dirMaj = fullPath.match(/(?:fury-core|fingerprint-chromium|ungoogled-chromium)[-_](\d{2,3})/i);
   if (dirMaj) major = dirMaj[1];
-  return { major: major || "148", full: (major || "148") + ".0.0.0" };
+  return { major: major || "158", full: (major || "158") + ".0.0.0" };
 }
 function loadKernelConfig() {
   const defaults = {
@@ -2875,7 +2868,7 @@ function loadKernelConfig() {
     defaultDprMode: "1"
   };
   const candidates = [
-    import_node_path5.default.join(process.resourcesPath || "", "kernel", "kernel-config.json"),
+    ...platformCompat.getKernelRoots(process.resourcesPath, process.execPath).map((r) => import_node_path5.default.join(r, "kernel-config.json")),
     import_node_path5.default.join(__dirname, "kernel-config.json")
   ];
   for (const f of candidates) {
@@ -2890,22 +2883,10 @@ function loadKernelConfig() {
   return defaults;
 }
 function findFuryLauncherExe() {
-  const exeResources = import_node_path5.default.join(import_node_path5.default.dirname(process.execPath), "resources", "bin", "fury-launcher.exe");
-  const candidates = [
-    import_node_path5.default.join(process.resourcesPath || "", "bin", "fury-launcher.exe"),
-    exeResources,
-    import_node_path5.default.join(__dirname, "..", "..", "resources", "bin", "fury-launcher.exe")
-  ].filter(Boolean);
-  for (const c of candidates) {
-    try {
-      if (c && import_node_fs5.default.existsSync(c)) return c;
-    } catch {
-    }
-  }
-  return "";
+  return platformCompat.findFuryLauncherBinary(process.resourcesPath, process.execPath, __dirname);
 }
 function isFuryKernel(exe) {
-  return Boolean(exe && /(fury-core|[\\/]fury[\\/]chrome\.exe$)/i.test(String(exe)));
+  return platformCompat.isFuryKernelPath(exe);
 }
 function resolveKernelOverride(cfg, ctx) {
   const fp = ctx?.fp || {};
@@ -2938,21 +2919,12 @@ function findFingerprintChromiumExe(ctx) {
   const cfg = loadKernelConfig();
   const overridden = resolveKernelOverride(cfg, ctx);
   if (overridden) return overridden;
-  const exeResources = import_node_path5.default.join(import_node_path5.default.dirname(process.execPath), "resources", "kernel");
-  const roots = [
-    String(process.env.MATRIXDESK_KERNEL_DIR || "").trim(),
-    import_node_path5.default.join(process.resourcesPath || "", "kernel"),
-    exeResources
-  ].filter(Boolean);
+  const roots = platformCompat.getKernelRoots(process.resourcesPath, process.execPath);
   const blocked = new Set((cfg.blockedMajors || [150]).map(Number));
   const preferred = (cfg.preferredMajors || [158, 157, 156, 151, 149, 148]).map(Number);
   const hasFuryLauncher = Boolean(findFuryLauncherExe());
   const found = [];
-  const checked = /* @__PURE__ */ new Set();
-  for (const root of roots) {
-    const norm = import_node_path5.default.resolve(root);
-    if (checked.has(norm)) continue;
-    checked.add(norm);
+  for (const norm of roots) {
     try {
       if (!import_node_fs5.default.existsSync(norm)) continue;
       const dirs = import_node_fs5.default.readdirSync(norm, { withFileTypes: true })
@@ -2961,27 +2933,11 @@ function findFingerprintChromiumExe(ctx) {
       for (const name of dirs) {
         const isFuryDir = /^fury-core/i.test(name);
         if (isFuryDir && !hasFuryLauncher) {
-          log.warn("browser", `skipping ${name}: fury-launcher.exe not found under resources/bin`);
+          log.warn("browser", `skipping ${name}: fury-launcher not found under resources/bin`);
           continue;
         }
         const base = import_node_path5.default.join(norm, name);
-        let exe = "";
-        const direct = import_node_path5.default.join(base, "chrome.exe");
-        const furyNested = import_node_path5.default.join(base, "Fury", "chrome.exe");
-        if (import_node_fs5.default.existsSync(furyNested)) {
-          exe = furyNested;
-        } else if (import_node_fs5.default.existsSync(direct)) {
-          exe = direct;
-        } else {
-          const subs = import_node_fs5.default.readdirSync(base, { withFileTypes: true }).filter((d) => d.isDirectory());
-          for (const sub of subs) {
-            const nested = import_node_path5.default.join(base, sub.name, "chrome.exe");
-            if (import_node_fs5.default.existsSync(nested)) {
-              exe = nested;
-              break;
-            }
-          }
-        }
+        const exe = platformCompat.findKernelExecutableInDir(base);
         if (!exe) continue;
         const ver = kernelVersionInfo(exe);
         const maj = Number(ver.major) || 0;
@@ -3008,7 +2964,7 @@ function findFingerprintChromiumExe(ctx) {
   return found[0].exe;
 }
 function isFingerprintKernel(exe) {
-  return Boolean(exe && /(fingerprint-chromium|ungoogled-chromium)/i.test(String(exe)));
+  return platformCompat.isFingerprintKernelPath(exe);
 }
 function deriveFingerprintSeed32(env, fp) {
   const raw = String(fp?.seed || env?.id || env?.shortId || env?.name || "matrixdesk");
@@ -3082,6 +3038,40 @@ function normalizeUA(ua, major) {
   return ua.replace(/Chrome\/[\d.]+/, "Chrome/" + major + ".0.0.0");
 }
 function uaMetadata(major, full) {
+  if (platformCompat.IS_MAC) {
+    return {
+      brands: [
+        { brand: "Not=A?Brand", version: "8" },
+        { brand: "Chromium", version: major },
+        { brand: "Google Chrome", version: major }
+      ],
+      fullVersion: full,
+      platform: "macOS",
+      platformVersion: "15.2.0",
+      architecture: process.arch === "arm64" ? "arm" : "x86",
+      model: "",
+      mobile: false,
+      bitness: "64",
+      wow64: false
+    };
+  }
+  if (platformCompat.IS_LINUX) {
+    return {
+      brands: [
+        { brand: "Not=A?Brand", version: "8" },
+        { brand: "Chromium", version: major },
+        { brand: "Google Chrome", version: major }
+      ],
+      fullVersion: full,
+      platform: "Linux",
+      platformVersion: "6.8.0",
+      architecture: process.arch === "arm64" ? "arm" : "x86",
+      model: "",
+      mobile: false,
+      bitness: "64",
+      wow64: false
+    };
+  }
   let win11 = false;
   try {
     win11 = Number(String(import_node_os.default.release()).split(".")[2] || 0) >= 22e3;
@@ -3129,36 +3119,25 @@ function playwrightPath() {
   return "playwright-core";
 }
 function chromiumExe(ctx) {
-  const tigerRoot = import_node_path5.default.join(process.env.APPDATA || "", "@tigerai", "client", "tigerai_cwd", "kernel", "chrome");
   const envChrome = String(process.env.MATRIXDESK_CHROME || "").trim();
   let safeEnvChrome = "";
   if (envChrome) {
     if (/msedge\.exe$/i.test(envChrome)) {
-      log.warn("browser", `ignoring MATRIXDESK_CHROME pointing to Edge (${envChrome}); falling back to TigerBrowser/Chrome`);
+      log.warn("browser", `ignoring MATRIXDESK_CHROME pointing to Edge (${envChrome}); falling back to Fury/Chromium`);
     } else {
       safeEnvChrome = envChrome;
     }
   }
   const fpKernelExe = findFingerprintChromiumExe(ctx);
-  const exeResources = import_node_path5.default.join(import_node_path5.default.dirname(process.execPath), "resources");
   const candidates = [
     safeEnvChrome,
     // 首选开源 C++ 内核级指纹浏览器（自动发现 resources/kernel 下最新可用版本，零 JS 注入）
     fpKernelExe,
-    // 备选 TigerBrowser 内核：优先 151/150/149，禁止回退到系统 Edge
-    import_node_path5.default.join(tigerRoot, "151", "TigerBrowser.exe"),
-    import_node_path5.default.join(tigerRoot, "150", "TigerBrowser.exe"),
-    import_node_path5.default.join(tigerRoot, "149", "TigerBrowser.exe"),
-    // 自带 Playwright Chromium（动态定位 resourcesPath，零硬编码盘符）
-    import_node_path5.default.join(process.resourcesPath || "", "ms-playwright", "chromium-1248", "chrome-win64", "chrome.exe"),
-    import_node_path5.default.join(exeResources, "ms-playwright", "chromium-1248", "chrome-win64", "chrome.exe"),
-    // 系统 Google Chrome 兜底（移除 Edge 兜底，避免 Edge 假冒 Chrome 被风控拦截）
-    "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
-    "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe"
+    ...platformCompat.listSystemBrowserFallbacks(process.resourcesPath, process.execPath)
   ].filter(Boolean);
   for (const c of candidates) {
     try {
-      if (c && import_node_fs5.default.existsSync(c)) return c;
+      if (c && platformCompat.isExecutableFile(c)) return c;
     } catch {
     }
   }
@@ -3203,6 +3182,9 @@ function probePort(port2, timeoutMs = 500) {
   });
 }
 function gracefulCloseProfileProcesses(userDataDir) {
+  if (!platformCompat.IS_WIN) {
+    return platformCompat.closeProfileProcessesPosix(userDataDir, false);
+  }
   try {
     const target = userDataDir.replace(/'/g, "''");
     const script = [
@@ -3222,6 +3204,9 @@ function gracefulCloseProfileProcesses(userDataDir) {
   }
 }
 function killProfileProcesses(userDataDir) {
+  if (!platformCompat.IS_WIN) {
+    return platformCompat.closeProfileProcessesPosix(userDataDir, true);
+  }
   try {
     const target = userDataDir.replace(/'/g, "''");
     const script = [
@@ -3817,7 +3802,7 @@ async function startEnvInner(env, proxy, opts) {
   // 与 fury-core C++ 内核的 screen.devicePixelRatio 必须双端同时锁 1x，
   // 否则在 125%/150% 系统缩放或 @1.25 画像下，跨进程 OOPIF iframe（如 Google reCAPTCHA bframe）
   // 会出现 1.0 vs 1.25 错位，导致验证码图片右侧与底部 VERIFY 按钮被裁切且点击坐标偏移。
-  const dprPref = String(fp.dprMode || repo.getSettings().dprMode || kCfg.defaultDprMode || "1").trim().toLowerCase();
+  const dprPref = String(fp.dprMode || repo.getSettings().dprMode || (platformCompat.IS_MAC ? "persona" : kCfg.defaultDprMode || "1")).trim().toLowerCase();
   const forceDprOne = !isMobile && dprPref === "1";
   const enforcedScaleFactor = forceDprOne ? 1 : (!pureMode && dpr > 0 && Number.isInteger(dpr) ? dpr : 0);
   let furyBundle = null;
@@ -3841,6 +3826,10 @@ async function startEnvInner(env, proxy, opts) {
   const disabledFeatures = ["Translate", "MediaRouter"];
   if (furyKernel) {
     disabledFeatures.push("DeviceBoundSessions");
+    // macOS Chromium 158 默认开启 KeychainKeyProviderUserDataDirProtection 会导致非默认 user-data-dir 重启清空 Cookie，必须关闭
+    if (platformCompat.IS_MAC) {
+      disabledFeatures.push("KeychainKeyProviderUserDataDirProtection");
+    }
   }
   if (fpKernel) {
     // 禁用 WebGPU 服务，避免 WebGL 伪装成 AMD/Intel/RTX 时 WebGPU 透传本机真实显卡架构
@@ -3857,7 +3846,10 @@ async function startEnvInner(env, proxy, opts) {
     `--user-data-dir=${userDataDir}`,
     "--no-first-run",
     "--no-default-browser-check",
-    ...(furyKernel ? ["--disable-field-trial-config", "--do-not-de-elevate"] : ["--disable-blink-features=AutomationControlled"]),
+    ...(furyKernel
+      ? (platformCompat.IS_WIN ? ["--disable-field-trial-config", "--do-not-de-elevate"] : ["--disable-field-trial-config", "--use-mock-keychain"])
+      : ["--disable-blink-features=AutomationControlled"]),
+    ...(platformCompat.IS_LINUX && process.env.MATRIXDESK_LINUX_NO_SANDBOX === "1" ? ["--no-sandbox", "--disable-setuid-sandbox", "--disable-dev-shm-usage"] : []),
     ...(enableFeatures.length ? [`--enable-features=${enableFeatures.join(",")}`] : []),
     `--disable-features=${disabledFeatures.join(",")}`,
     // 关掉 QUIC：UDP 的 HTTP/3 可能绕过代理直连
@@ -3874,15 +3866,21 @@ async function startEnvInner(env, proxy, opts) {
     // MOBILE_MODE 移动模式：触屏事件
     ...isMobile ? ["--touch-events=enabled"] : []
   ];
+  const furyMatchedDpr = furyKernel && platformCompat.IS_MAC && !forceDprOne ? Number(furyBundle?.config?.screen?.devicePixelRatio || 0) : 0;
   if (forceDprOne) {
     args.push("--force-device-scale-factor=1");
     effectiveDpr = "1";
+  } else if (furyMatchedDpr > 0 && Number.isInteger(furyMatchedDpr)) {
+    args.push(`--force-device-scale-factor=${furyMatchedDpr}`);
+    effectiveDpr = String(furyMatchedDpr);
   }
   if (fpKernel) {
-    // fingerprint-chromium C++ 原生命令行指纹参数
+    // fingerprint-chromium C++ 原生命令行指纹参数：默认与宿主 TCP/IP 栈同源（Windows->windows, Linux->linux, macOS->macos）
+    const rawPlat = String(fp.os || env.os || platformCompat.defaultHostOsTag()).toLowerCase();
+    const fpPlatform = rawPlat.includes("mac") ? "macos" : rawPlat.includes("linux") ? "linux" : "windows";
     args.push(`--fingerprint=${fpSeed32}`);
     args.push("--fingerprint-brand=Chrome");
-    args.push("--fingerprint-platform=windows");
+    args.push(`--fingerprint-platform=${fpPlatform}`);
     args.push(`--fingerprint-hardware-concurrency=${hwCores}`);
     args.push(`--accept-lang=${langList.join(",")}`);
     if (effectiveTz) args.push(`--timezone=${effectiveTz}`);
@@ -4060,13 +4058,19 @@ async function startEnvInner(env, proxy, opts) {
         env: spawnEnv,
         windowsHide: true
       });
+      let launcherOut = "";
       let launcherErr = "";
       child.stdout?.on("data", (chunk) => {
-        const m = String(chunk || "").match(/FURY_CHILD_PID=(\d+)/);
-        if (m) furyChildPid = Number(m[1]) || 0;
+        if (!furyChildPid) {
+          launcherOut = (launcherOut + String(chunk || "")).slice(-1024);
+          const m = launcherOut.match(/FURY_CHILD_PID=(\d+)/);
+          if (m) furyChildPid = Number(m[1]) || 0;
+        }
       });
       child.stderr?.on("data", (chunk) => {
-        launcherErr += String(chunk || "");
+        if (launcherErr.length < 4096) {
+          launcherErr += String(chunk || "").slice(0, 4096 - launcherErr.length);
+        }
       });
       child.once("exit", (code) => {
         childExited = true;
@@ -4579,8 +4583,21 @@ function readCdpPortFile(envId) {
     return null;
   }
 }
+function readCdpJson(envId) {
+  const file2 = import_node_path6.default.join(profileDirOf(envId), "cdp.json");
+  try {
+    if (!import_node_fs6.default.existsSync(file2)) return null;
+    const j = JSON.parse(import_node_fs6.default.readFileSync(file2, "utf8"));
+    const port2 = Number(j?.port);
+    if (!Number.isFinite(port2) || port2 <= 0) return null;
+    return { port: port2, wsPath: String(j?.wsPath || "").trim() };
+  } catch {
+    return null;
+  }
+}
 async function readCdpEndpoint(envId) {
-  const raw = readCdpPortFile(envId) || readCdpJson(envId);
+  const rtPort = getRuntime(envId)?.cdpPort;
+  const raw = readCdpPortFile(envId) || readCdpJson(envId) || (rtPort ? { port: rtPort, wsPath: "" } : null);
   if (!raw) return null;
   const alive = await portAlive("127.0.0.1", raw.port, 600);
   if (!alive) return null;
@@ -6335,7 +6352,7 @@ function createWindow() {
     frame: false,
     backgroundColor: "#ffffff",
     show: false,
-    title: "\u77E9\u9635\u6307\u7EB9\u5DE5\u4F5C\u53F0",
+    title: "\u7535\u8111\u77E9\u9635\u6307\u7EB9\u5DE5\u4F5C\u53F0",
     webPreferences: {
       preload: preloadJs,
       contextIsolation: true,
@@ -6361,11 +6378,9 @@ function createWindow() {
 {
   const envRoot = String(process.env.MATRIXDESK_DATA || "").trim();
   const extCfg = readExternalConfig();
-  const rawRoot = envRoot || (extCfg && extCfg.portable && extCfg.dataRoot ? String(extCfg.dataRoot).trim() : "");
-  if (rawRoot) {
+  const base = envRoot || platformCompat.resolvePortableDataDir(process.execPath, extCfg);
+  if (base) {
     try {
-      const exeDir = import_node_path8.default.dirname(process.execPath);
-      const base = import_node_path8.default.isAbsolute(rawRoot) ? rawRoot : import_node_path8.default.resolve(exeDir, rawRoot);
       const uDir = import_node_path8.default.join(base, "app-cache");
       import_node_fs8.default.mkdirSync(uDir, { recursive: true });
       import_electron5.app.setPath("userData", uDir);
@@ -6385,7 +6400,7 @@ if (!gotLock) {
   });
   const bootLog = (msg) => {
     try {
-      import_node_fs8.default.appendFileSync(import_node_path8.default.join(process.env.TEMP || process.env.TMP || ".", "matrixdesk-boot.log"), `[${(/* @__PURE__ */ new Date()).toISOString()}] ${msg}
+      import_node_fs8.default.appendFileSync(import_node_path8.default.join(import_node_os_compat.tmpdir(), "matrixdesk-boot.log"), `[${(/* @__PURE__ */ new Date()).toISOString()}] ${msg}
 `);
     } catch {
     }
@@ -6445,7 +6460,7 @@ if (!gotLock) {
         if (import_node_fs8.default.existsSync(import_node_path8.default.join(mediaExtDir, "manifest.json"))) {
           syncMediaExtensionConfig(mediaExtDir, `http://127.0.0.1:${port2}`, apiToken());
           const existing = listRegisteredExtensions(repo);
-          if (!existing.some((x) => String(x.path || x.dir || "").toLowerCase() === mediaExtDir.toLowerCase())) {
+          if (!existing.some((x) => platformCompat.normPathKey(x.path || x.dir || "") === platformCompat.normPathKey(mediaExtDir))) {
             addExtensionDir(repo, mediaExtDir);
             log.info("app", "auto-registered built-in matrixdesk-media-saver extension");
           }

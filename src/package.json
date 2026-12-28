@@ -1,8 +1,8 @@
 {
   "name": "yage-matrixdesk",
-  "productName": "矩阵指纹工作台",
-  "version": "1.0.0",
-  "description": "鸭哥开源 · 矩阵指纹工作台 — 内置 1000 套真实 Windows 硬件指纹的 C++ 内核级多账号防关联浏览器工作台",
+  "productName": "电脑矩阵指纹工作台",
+  "version": "1.1.0",
+  "description": "鸭哥开源 · 电脑矩阵指纹工作台 — Windows / macOS Apple Silicon / Linux 三端原生 C++ 内核级防关联浏览器工作台（每端内置 1000 套硬件指纹）",
   "main": "main.js",
   "author": {
     "name": "鸭哥 (YaGe)"

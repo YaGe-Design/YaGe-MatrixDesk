@@ -3,8 +3,15 @@
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { execFile, execFileSync } = require("node:child_process");
+const { execFile } = require("node:child_process");
 const { withPageCdp } = require("./fury-ai-engine.js");
+const {
+  IS_WIN,
+  IS_MAC,
+  resolveMacBundleInfo,
+  findExecutableCrossPlatform,
+  resolveUserDownloadsCrossPlatform
+} = require("./platform-compat.js");
 
 let cachedDownloadsDir = null;
 let cachedYtDlp = null;
@@ -12,37 +19,8 @@ let cachedFfmpeg = null;
 
 function resolveUserDownloadsDir(fallbackDir = "") {
   if (cachedDownloadsDir && fs.existsSync(cachedDownloadsDir)) return cachedDownloadsDir;
-  const candidates = [];
-  if (process.platform === "win32") {
-    try {
-      const regVal = execFileSync(
-        "powershell.exe",
-        ["-NoProfile", "-NonInteractive", "-Command", "(Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\User Shell Folders' -EA SilentlyContinue).'{374DE290-123F-4565-9164-39C4925E467B}'"],
-        { encoding: "utf8", timeout: 4000, windowsHide: true }
-      ).trim();
-      if (regVal) {
-        const expanded = regVal.replace(/%([^%]+)%/g, (_, k) => process.env[k] || "");
-        if (expanded) candidates.push(expanded);
-      }
-    } catch {}
-  }
-  candidates.push(
-    path.join(os.homedir(), "Downloads"),
-    fallbackDir
-  );
-  for (const c of candidates) {
-    if (!c) continue;
-    try {
-      const root = path.parse(c).root;
-      if (root && !fs.existsSync(root)) continue;
-      fs.mkdirSync(c, { recursive: true });
-      cachedDownloadsDir = c;
-      return c;
-    } catch {}
-  }
-  const fb = fallbackDir || path.join(os.tmpdir(), "MatrixDesk_Downloads");
-  fs.mkdirSync(fb, { recursive: true });
-  return fb;
+  cachedDownloadsDir = resolveUserDownloadsCrossPlatform(fallbackDir);
+  return cachedDownloadsDir;
 }
 
 function healProfileDownloadPrefs(prefs, downloadsDir) {
@@ -111,24 +89,18 @@ function repairAllProfilesDownloadPrefs(profilesRoot, downloadsDir) {
 }
 
 function findExecutable(names, extraPaths = []) {
-  for (const p of extraPaths) {
-    if (p && fs.existsSync(p)) return p;
-  }
-  for (const n of names) {
-    try {
-      const out = execFileSync("where.exe", [n], { encoding: "utf8", timeout: 3000, windowsHide: true }).trim();
-      const first = out.split(/\r?\n/).map((s) => s.trim()).find((s) => s && fs.existsSync(s));
-      if (first) return first;
-    } catch {}
-  }
-  return "";
+  return findExecutableCrossPlatform(names, extraPaths);
 }
 
 function findYtDlp() {
   if (cachedYtDlp && fs.existsSync(cachedYtDlp)) return cachedYtDlp;
-  const resBin = process.resourcesPath ? path.join(process.resourcesPath, "bin", "yt-dlp.exe") : "";
-  const localTool = path.join(process.cwd(), "tools", "yt-dlp.exe");
-  cachedYtDlp = findExecutable(["yt-dlp.exe", "yt-dlp"], [
+  const binName = IS_WIN ? "yt-dlp.exe" : "yt-dlp";
+  const macOuter = IS_MAC ? resolveMacBundleInfo(process.execPath) : null;
+  const outerBin = macOuter?.inAppBundle && !macOuter.translocated ? path.join(macOuter.containerDir, "bin", binName) : "";
+  const resBin = process.resourcesPath ? path.join(process.resourcesPath, "bin", binName) : "";
+  const localTool = path.join(process.cwd(), "tools", binName);
+  cachedYtDlp = findExecutable(IS_WIN ? ["yt-dlp.exe", "yt-dlp"] : ["yt-dlp", "yt-dlp_macos", "yt-dlp_linux"], [
+    outerBin,
     resBin,
     localTool
   ]);
@@ -137,9 +109,10 @@ function findYtDlp() {
 
 function findFfmpeg() {
   if (cachedFfmpeg && fs.existsSync(cachedFfmpeg)) return cachedFfmpeg;
-  const resBin = process.resourcesPath ? path.join(process.resourcesPath, "bin", "ffmpeg.exe") : "";
-  const localTool = path.join(process.cwd(), "tools", "ffmpeg.exe");
-  cachedFfmpeg = findExecutable(["ffmpeg.exe", "ffmpeg"], [
+  const binName = IS_WIN ? "ffmpeg.exe" : "ffmpeg";
+  const resBin = process.resourcesPath ? path.join(process.resourcesPath, "bin", binName) : "";
+  const localTool = path.join(process.cwd(), "tools", binName);
+  cachedFfmpeg = findExecutable(IS_WIN ? ["ffmpeg.exe", "ffmpeg"] : ["ffmpeg"], [
     resBin,
     localTool
   ]);
@@ -197,7 +170,7 @@ function runYtDlp({ ytDlpExe, ffmpegExe, url, outDir, proxyUrl, cookiesFile }) {
     "--no-playlist",
     "--no-warnings",
     "--restrict-filenames",
-    "--windows-filenames",
+    ...(IS_WIN ? ["--windows-filenames"] : []),
     "-f", "bv*[ext=mp4]+ba[ext=m4a]/b[ext=mp4]/bv*+ba/b",
     "--merge-output-format", "mp4",
     "--print", "after_move:MD_SAVED_FILE=%(filepath)s",
@@ -348,7 +321,9 @@ function downloadSingleImageViaCurl({ imageUrl, proxyUrl, referer, cookiesFile }
     if (cookiesFile && fs.existsSync(cookiesFile)) args.push("-b", cookiesFile);
     args.push(imageUrl);
 
-    const curlExe = fs.existsSync("C:\\Windows\\System32\\curl.exe") ? "C:\\Windows\\System32\\curl.exe" : "curl";
+    const curlExe = IS_WIN
+      ? (fs.existsSync("C:\\Windows\\System32\\curl.exe") ? "C:\\Windows\\System32\\curl.exe" : "curl")
+      : (fs.existsSync("/usr/bin/curl") ? "/usr/bin/curl" : "curl");
     execFile(curlExe, args, { timeout: 35000, maxBuffer: 2 * 1024 * 1024, windowsHide: true }, (err, stdout, stderr) => {
       try {
         if (err || !fs.existsSync(tmpOut)) {
@@ -567,7 +542,8 @@ async function downloadMedia({ url, envId, mode = "auto", repo, getRuntime, outB
 
   const ytDlpExe = findYtDlp();
   if (!ytDlpExe) {
-    throw new Error("未找到 yt-dlp.exe（请将其放入 App/resources/bin/yt-dlp.exe 或加入系统 PATH）");
+    const hint = IS_WIN ? "App/resources/bin/yt-dlp.exe" : IS_MAC ? "Contents/Resources/bin/yt-dlp" : "resources/bin/yt-dlp";
+    throw new Error(`未找到 yt-dlp（请将其放入 ${hint} 或加入系统 PATH）`);
   }
   const ffmpegExe = findFfmpeg();
   const platDir = path.join(baseDir, detectPlatformFolder(targetUrl));

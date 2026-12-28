@@ -5,6 +5,13 @@ const os = require("node:os");
 const path = require("node:path");
 const crypto = require("node:crypto");
 const { withPageCdp } = require("./fury-ai-engine.js");
+const {
+  IS_WIN,
+  IS_MAC,
+  normPathKey,
+  getKernelRoots,
+  findKernelExecutableInDir
+} = require("./platform-compat.js");
 
 function readManifestInfo(dirPath) {
   const norm = path.resolve(String(dirPath || "").trim());
@@ -57,7 +64,7 @@ function saveRegisteredExtensions(repo, list) {
 function addExtensionDir(repo, dirPath) {
   const info = readManifestInfo(dirPath);
   const list = listRegisteredExtensions(repo);
-  const existing = list.find((x) => path.resolve(x.path).toLowerCase() === info.path.toLowerCase());
+  const existing = list.find((x) => normPathKey(x.path) === normPathKey(info.path));
   if (existing) {
     existing.name = info.name;
     existing.version = info.version;
@@ -96,8 +103,9 @@ function resolveExtensionPathsForEnv(repo, fp) {
     const p = rec ? rec.path : s;
     if (p && fs.existsSync(path.join(p, "manifest.json"))) {
       const norm = path.resolve(p);
-      if (!seen.has(norm.toLowerCase())) {
-        seen.add(norm.toLowerCase());
+      const key = normPathKey(norm);
+      if (!seen.has(key)) {
+        seen.add(key);
         dirs.push(norm);
       }
     }
@@ -135,8 +143,9 @@ function listAvailableKernels({ resourcesPath, execPath, kernelVersionInfo, isFu
   const add = (exe, labelPrefix) => {
     if (!exe) return;
     const norm = path.resolve(exe);
-    if (seen.has(norm.toLowerCase()) || !fs.existsSync(norm)) return;
-    seen.add(norm.toLowerCase());
+    const key = normPathKey(norm);
+    if (seen.has(key) || !fs.existsSync(norm)) return;
+    seen.add(key);
     const kv = kernelVersionInfo(norm);
     const kind = isFuryKernel(norm) ? "fury" : isFingerprintKernel(norm) ? "fingerprint-chromium" : "pure-hardware";
     out.push({
@@ -147,35 +156,26 @@ function listAvailableKernels({ resourcesPath, execPath, kernelVersionInfo, isFu
       label: `${labelPrefix} (${kv.full})`
     });
   };
-  const roots = [
-    path.join(resourcesPath || "", "kernel"),
-    path.join(path.dirname(execPath || ""), "resources", "kernel")
-  ].filter(Boolean);
+  const roots = getKernelRoots(resourcesPath, execPath);
   for (const r of roots) {
     if (!fs.existsSync(r)) continue;
     for (const d of fs.readdirSync(r, { withFileTypes: true })) {
       if (!d.isDirectory()) continue;
       const base = path.join(r, d.name);
-      const cands = [path.join(base, "Fury", "chrome.exe"), path.join(base, "chrome.exe")];
-      let hit = cands.find((c) => fs.existsSync(c));
-      if (!hit) {
-        try {
-          for (const sub of fs.readdirSync(base, { withFileTypes: true })) {
-            if (sub.isDirectory()) {
-              const nested = path.join(base, sub.name, "chrome.exe");
-              if (fs.existsSync(nested)) { hit = nested; break; }
-            }
-          }
-        } catch {}
-      }
+      const hit = findKernelExecutableInDir(base);
       if (hit) {
-        add(hit, isFuryKernel(hit) ? "Fury 158（推荐·C++ 1000套画像）" : `fingerprint-chromium ${d.name}`);
+        const furyLabel = IS_MAC
+          ? "Fury 158 macOS Apple Silicon（推荐·C++ 1000套苹果真机画像）"
+          : "Fury 158（推荐·C++ 1000套画像）";
+        add(hit, isFuryKernel(hit) ? furyLabel : `fingerprint-chromium ${d.name}`);
       }
     }
   }
-  const tigerRoot = path.join(process.env.APPDATA || "", "@tigerai", "client", "tigerai_cwd", "kernel", "chrome");
-  for (const v of ["151", "150", "149"]) {
-    add(path.join(tigerRoot, v, "TigerBrowser.exe"), `TigerBrowser ${v}（真机硬件模式）`);
+  if (IS_WIN) {
+    const tigerRoot = path.join(process.env.APPDATA || "", "@tigerai", "client", "tigerai_cwd", "kernel", "chrome");
+    for (const v of ["151", "150", "149"]) {
+      add(path.join(tigerRoot, v, "TigerBrowser.exe"), `TigerBrowser ${v}（真机硬件模式）`);
+    }
   }
   out.sort((a, b) => Number(b.major) - Number(a.major));
   return out;
