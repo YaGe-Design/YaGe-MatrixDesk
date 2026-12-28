@@ -12,13 +12,19 @@ on:
         required: true
         type: boolean
         default: true
+      reuse_run_id:
+        description: "Optional passed run ID to publish directly without rebuilding"
+        required: false
+        default: ""
 
 permissions:
   contents: write
+  actions: read
 
 jobs:
   build-macos-arm64:
     name: Build & E2E Test (macOS Apple Silicon arm64)
+    if: ${{ inputs.reuse_run_id == '' }}
     runs-on: macos-latest
     timeout-minutes: 25
     steps:
@@ -37,6 +43,7 @@ jobs:
 
   build-linux-x64:
     name: Build & E2E Test (Linux x86_64)
+    if: ${{ inputs.reuse_run_id == '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -60,7 +67,7 @@ jobs:
 
   build-win-x64:
     name: Build & E2E Test (Windows x64)
-    if: ${{ inputs.include_windows != false }}
+    if: ${{ inputs.reuse_run_id == '' && inputs.include_windows != false }}
     runs-on: windows-latest
     timeout-minutes: 25
     steps:
@@ -80,46 +87,29 @@ jobs:
   publish-release:
     name: Publish Verified Multi-OS GitHub Release
     needs: [build-macos-arm64, build-linux-x64, build-win-x64]
-    if: ${{ always() && needs.build-macos-arm64.result == 'success' && needs.build-linux-x64.result == 'success' && (needs.build-win-x64.result == 'success' || needs.build-win-x64.result == 'skipped') }}
+    if: ${{ always() && (inputs.reuse_run_id != '' || (needs.build-macos-arm64.result == 'success' && needs.build-linux-x64.result == 'success' && (needs.build-win-x64.result == 'success' || needs.build-win-x64.result == 'skipped'))) }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Download newly built artifacts
+        if: ${{ inputs.reuse_run_id == '' }}
+        uses: actions/download-artifact@v4
         with:
           path: release-files
           merge-multiple: true
-      - name: Create or update GitHub Release with all verified OS assets
+      - name: Download verified artifacts from existing passed run
+        if: ${{ inputs.reuse_run_id != '' }}
+        uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ inputs.reuse_run_id }}
+          github-token: ${{ github.token }}
+          path: release-files
+          merge-multiple: true
+      - name: Publish GitHub Release via Node script
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.release_tag || 'v1.1.0' }}
-        run: |
-          ls -lh release-files/
-          CHECKSUMS=$(cat release-files/*.sha256 | sed 's/^/| `/' | sed 's/  /` | `/' | sed 's/$/` |/')
-          cat > notes.md <<EOF
-          ## 🦆 鸭哥开源 · 电脑矩阵指纹工作台 ${TAG}（Windows / macOS 苹果电脑 / Linux 三端原生版）
-
-          > **完全公开免费开源（MIT 协议）· 任何人无需登录即可直接领取 · 全部安装包均经云端真实 Windows / Apple Silicon Mac / Ubuntu Linux 实机空库启动与真浏览器指纹验真通过！**
-
-          ### 📥 按你的电脑系统一键免费领取（免安装解压即用）
-
-          | 电脑系统 | 内置 C++ 防关联内核 | 真实硬件指纹池 | 一键直接下载 |
-          | :--- | :--- | :--- | :--- |
-          | **🍎 macOS 苹果电脑 (M1/M2/M3/M4/M5)** | Fury Core 158 (Apple Silicon 签名公证内核 + 原生 `fd 3` 启动器) | **1,000 套真机 Apple Metal 指纹** | [**`YaGe-MatrixDesk-${TAG}-macOS-arm64.zip`**](https://github.com/YaGe-Design/YaGe-MatrixDesk/releases/download/${TAG}/YaGe-MatrixDesk-${TAG}-macOS-arm64.zip) |
-          | **🐧 Linux (Ubuntu / Debian / Fedora x64)** | fingerprint-chromium 158.0.8127.107 (Linux x64 原生内核) | **1,000 套 Linux 硬件指纹组合** | [**`YaGe-MatrixDesk-${TAG}-Linux-x64.tar.gz`**](https://github.com/YaGe-Design/YaGe-MatrixDesk/releases/download/${TAG}/YaGe-MatrixDesk-${TAG}-Linux-x64.tar.gz) |
-          | **🪟 Windows 10/11 (64位)** | Fury Core 158 (Win64 C++ 内核) | **1,000 套真实 Windows 硬件指纹** | [**`YaGe-MatrixDesk-${TAG}-Win64-Portable.zip`**](https://github.com/YaGe-Design/YaGe-MatrixDesk/releases/download/${TAG}/YaGe-MatrixDesk-${TAG}-Win64-Portable.zip) |
-
-          ### 🚀 各系统极速上手提示
-          - **macOS 苹果电脑**：解压后首次打开右键点击 **`一键启动-苹果Mac电脑.command` → 打开**（自动解除开源未付费证书隔离属性并以自带 `Data/` 目录绿色运行）。
-          - **Linux 电脑**：解压后终端运行 `./start-matrixdesk-linux.sh`（自动适配 Ubuntu 24.04 AppArmor 沙箱策略）。
-          - **Windows 电脑**：解压到非 C 盘目录，双击 **`启动电脑矩阵指纹工作台.bat`** 即可。
-
-          ### 🔐 文件 SHA-256 校验值
-          | SHA-256 | 文件名 |
-          | :--- | :--- |
-          ${CHECKSUMS}
-          EOF
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" release-files/* --clobber
-            gh release edit "$TAG" --title "🦆 鸭哥开源 · 电脑矩阵指纹工作台 ${TAG}（Windows / macOS / Linux 三端原生版）" --notes-file notes.md --latest
-          else
-            gh release create "$TAG" release-files/* --title "🦆 鸭哥开源 · 电脑矩阵指纹工作台 ${TAG}（Windows / macOS / Linux 三端原生版）" --notes-file notes.md --latest
-          fi
+        run: node scripts/ci-publish-release.mjs release-files
