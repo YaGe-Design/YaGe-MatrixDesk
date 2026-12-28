@@ -60,9 +60,13 @@ for (const p of lnxPool) {
   assert.ok(p.memory_gb <= 8, `Linux ${p.id} deviceMemory must be <= 8`);
 }
 
-const winCfg = deriveFuryCoreConfig({ id: "test-win-1" }, { furyCatalog: "v2", seed: "seed-win-1" }, { chromeFullVersion: "158.0.8127.89", forceDeviceScaleFactor: 1 });
-assert.equal(winCfg.config.navigator.platform, "Win32");
-assert.equal(winCfg.config.screen.devicePixelRatio, 1);
+const expectedHostPlat = process.platform === "darwin" ? "MacIntel" : process.platform === "linux" ? "Linux x86_64" : "Win32";
+const hostCfg = deriveFuryCoreConfig({ id: "test-host-1" }, { furyCatalog: "v2", seed: "seed-host-1" }, { chromeFullVersion: "158.0.8127.89", forceDeviceScaleFactor: 1 });
+assert.equal(hostCfg.config.navigator.platform, expectedHostPlat);
+assert.equal(hostCfg.config.screen.devicePixelRatio, 1);
+
+const winPinned = deriveFuryCoreConfig({ id: "test-win-1" }, { furyPersonaId: "windows-11-rtx4060-1920x1080", seed: "seed-win-1" }, { chromeFullVersion: "158.0.8127.89", forceDeviceScaleFactor: 1 });
+assert.equal(winPinned.config.navigator.platform, "Win32");
 
 const macCfg = deriveFuryCoreConfig({ id: "test-mac-1" }, { furyPersonaId: "macos-15-m-series-1728x1117", seed: "seed-mac-1" }, { chromeFullVersion: "158.0.8127.89" });
 assert.equal(macCfg.config.navigator.platform, "MacIntel");
