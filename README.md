@@ -1,7 +1,7 @@
 <div align="center">
-  <img src="assets/logo.svg" width="108" height="108" alt="矩阵指纹工作台 Logo" />
-  <h1>🦆 鸭哥开源 · 矩阵指纹工作台</h1>
-  <p><b>YaGe MatrixDesk — 内置 1,000 套真实 Windows 独立硬件指纹的 C++ 内核级防关联浏览器工作台</b></p>
+  <img src="assets/logo.svg" width="108" height="108" alt="电脑矩阵指纹工作台 Logo" />
+  <h1>🦆 鸭哥开源 · 电脑矩阵指纹工作台</h1>
+  <p><b>YaGe MatrixDesk — 鸭哥开源 · 电脑矩阵指纹工作台（内置 1,000 套真实 Windows 硬件指纹 · C++ 内核级防关联）</b></p>
   <p>
     <a href="https://github.com/YaGe-Design/YaGe-MatrixDesk/releases/latest"><img src="https://img.shields.io/badge/Release-v1.0.0_%E5%85%8D%E5%AE%89%E8%A3%85%E7%BB%BF%E8%89%B2%E7%89%88-109E72?style=for-the-badge" alt="Release v1.0.0" /></a>
     <img src="https://img.shields.io/badge/%E7%9C%9F%E5%AE%9E%E7%A1%AC%E4%BB%B6%E6%8C%87%E7%BA%B9-1000_%E5%A5%97%E5%85%A8%E5%BA%93%E5%8E%BB%E9%87%8D-2563EB?style=for-the-badge" alt="1000 Hardware Personas" />
@@ -29,11 +29,11 @@
 
 ---
 
-## ✨ 为什么开源这套「矩阵指纹工作台」？核心实力一览
+## ✨ 为什么开源这套「电脑矩阵指纹工作台」？核心实力一览
 
-市面上主流商业指纹浏览器往往按窗口数收取高昂月租，且账号 Cookie 被迫同步在第三方云端服务器。**鸭哥开源版「矩阵指纹工作台」** 将全套 C++ 内核级指纹隔离与本地多账号工作台完全免费开放给所有人：
+市面上主流商业指纹浏览器往往按窗口数收取高昂月租，且账号 Cookie 被迫同步在第三方云端服务器。**鸭哥开源版「电脑矩阵指纹工作台」** 将全套 C++ 内核级指纹隔离与本地多账号工作台完全免费开放给所有人：
 
-| 核心维度 | 🦆 矩阵指纹工作台（鸭哥开源版） | 传统商业指纹浏览器 |
+| 核心维度 | 🦆 电脑矩阵指纹工作台（鸭哥开源版） | 传统商业指纹浏览器 |
 | :--- | :--- | :--- |
 | **硬件指纹库规模** | **内置 1,000 套真实 Windows 硬件指纹**（覆盖 80 款真实 PCI Device ID 显卡：RTX 4090/4070/3060、RX 7800XT/7600、Intel Arc/Iris Xe 等 WebGL + WebGPU + CPU/内存三件套） | 常见仅十余套通用模板反复排列 |
 | **新建默认防重样机制** | **全库去重分配引擎**：每次新建/批量创建默认分配一台与库内所有历史环境完全不同的「全新独立电脑」（独立 Seed、GPU 画像、MAC 地址、计算机名） | 需手动配置，易误用重复默认参数 |
