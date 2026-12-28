@@ -3,29 +3,37 @@
   <h1>🦆 鸭哥开源 · 电脑矩阵指纹工作台</h1>
   <p><b>YaGe MatrixDesk — 鸭哥开源 · 电脑矩阵指纹工作台（内置 1,000 套真实 Windows 硬件指纹 · C++ 内核级防关联）</b></p>
   <p>
-    <a href="https://github.com/YaGe-Design/YaGe-MatrixDesk/releases/latest"><img src="https://img.shields.io/badge/Release-v1.0.0_%E5%85%8D%E5%AE%89%E8%A3%85%E7%BB%BF%E8%89%B2%E7%89%88-109E72?style=for-the-badge" alt="Release v1.0.0" /></a>
-    <img src="https://img.shields.io/badge/%E7%9C%9F%E5%AE%9E%E7%A1%AC%E4%BB%B6%E6%8C%87%E7%BA%B9-1000_%E5%A5%97%E5%85%A8%E5%BA%93%E5%8E%BB%E9%87%8D-2563EB?style=for-the-badge" alt="1000 Hardware Personas" />
-    <img src="https://img.shields.io/badge/%E5%86%85%E6%A0%B8-Fury_Core_158_(C++)-0F172A?style=for-the-badge" alt="Fury Core 158" />
-    <img src="https://img.shields.io/badge/%E5%B9%B3%E5%8F%B0-Windows_10%2F11_x64-0078D6?style=for-the-badge" alt="Windows x64" />
+    <a href="https://github.com/YaGe-Design/YaGe-MatrixDesk/releases/latest"><img src="https://img.shields.io/badge/Release-v1.1.0_%E4%B8%89%E7%AB%AF%E5%85%8D%E5%AE%89%E8%A3%85%E7%BB%BF%E8%89%B2%E7%89%88-109E72?style=for-the-badge" alt="Release v1.1.0" /></a>
+    <img src="https://img.shields.io/badge/%E7%9C%9F%E5%AE%9E%E7%A1%AC%E4%BB%B6%E6%8C%87%E7%BA%B9-%E6%AF%8F%E7%AB%AF_1000_%E5%A5%97%E5%85%A8%E5%BA%93%E5%8E%BB%E9%87%8D-2563EB?style=for-the-badge" alt="1000 Hardware Personas" />
+    <img src="https://img.shields.io/badge/%E5%86%85%E6%A0%B8-Chromium_158_(C++)-0F172A?style=for-the-badge" alt="Chromium 158 C++" />
+    <img src="https://img.shields.io/badge/%E5%B9%B3%E5%8F%B0-Windows_%7C_macOS_M%E8%8A%AF%E7%89%87_%7C_Linux-0078D6?style=for-the-badge" alt="Win / macOS / Linux" />
     <img src="https://img.shields.io/badge/%E5%BC%80%E6%BA%90%E5%8D%8F%E8%AE%AE-MIT_%E5%AE%8C%E5%85%A8%E5%85%8D%E8%B4%B9-16A34A?style=for-the-badge" alt="MIT License" />
   </p>
 </div>
 
 ---
 
-## 📥 粉丝 & 所有用户免安装绿色版 · 一键免费领取（无需编译、解压即用）
+## 📥 粉丝 & 所有用户免安装绿色版 · 三端一键免费领取（无需编译、解压即用）
 
-> **完全公开开源 · 任何人无需注册登录即可直接下载使用 · 永久免费 · 无窗口数量限制 · 100% 纯本地存储不上传云端**
+> **完全公开开源 · 任何人无需注册登录即可直接下载使用 · 永久免费 · 无窗口数量限制 · 100% 纯本地存储不上传云端**  
+> **全部三端成品包均已在 GitHub 云端真实 macOS Apple Silicon / Ubuntu Linux / Windows 11 机器上完成空库启动与真实 C++ 内核指纹验真！**
 
-- 👉 **[【点击直接下载 Windows 64位免安装完整包】(`YaGe-MatrixDesk-v1.0.0-Win64-Portable.zip`)](https://github.com/YaGe-Design/YaGe-MatrixDesk/releases/latest/download/YaGe-MatrixDesk-v1.0.0-Win64-Portable.zip)**
-- 🔗 **历史版本与校验码页面（GitHub Releases）**：[https://github.com/YaGe-Design/YaGe-MatrixDesk/releases/latest](https://github.com/YaGe-Design/YaGe-MatrixDesk/releases/latest)
+| 电脑系统 | 内置 C++ 防关联内核 | 真实硬件指纹库 | 一键免登录直下 |
+| :--- | :--- | :--- | :--- |
+| **🍎 macOS 苹果电脑（M1/M2/M3/M4/M5）** | Fury Core 158（签名公证内核 + 原生 `fd 3` 启动器） | **1,000 套苹果 Metal 真机指纹** | 👉 [**`YaGe-MatrixDesk-v1.1.0-macOS-arm64.zip`**](https://github.com/YaGe-Design/YaGe-MatrixDesk/releases/latest/download/YaGe-MatrixDesk-v1.1.0-macOS-arm64.zip) |
+| **🐧 Linux（Ubuntu / Debian / Fedora x64）** | `fingerprint-chromium 158.0.8127.107` | **1,000 套 Linux 硬件指纹组合** | 👉 [**`YaGe-MatrixDesk-v1.1.0-Linux-x64.tar.gz`**](https://github.com/YaGe-Design/YaGe-MatrixDesk/releases/latest/download/YaGe-MatrixDesk-v1.1.0-Linux-x64.tar.gz) |
+| **🪟 Windows 10/11（64位）** | Fury Core 158（Win64 C++ 内核） | **1,000 套真实 Windows 硬件指纹** | 👉 [**`YaGe-MatrixDesk-v1.1.0-Win64-Portable.zip`**](https://github.com/YaGe-Design/YaGe-MatrixDesk/releases/latest/download/YaGe-MatrixDesk-v1.1.0-Win64-Portable.zip) |
 
-### 🚀 3 步极速上手（零基础 30 秒开跑）
+- 🔗 **全部版本与 SHA-256 校验码（GitHub Releases）**：[https://github.com/YaGe-Design/YaGe-MatrixDesk/releases/latest](https://github.com/YaGe-Design/YaGe-MatrixDesk/releases/latest)
+- 🏠 **鸭哥开源软件总广场（更多软件持续上新）**：[https://github.com/YaGe-Design](https://github.com/YaGe-Design)
 
-1. **解压到非 C 盘目录**：下载上方 `.zip` 压缩包，右键解压到 `D:\MatrixDesk_Portable`（或任意其他磁盘目录，绿色版默认将全部缓存与账号数据保存在自带 `Data` 目录，**零占用 C 盘空间**）。
-2. **双击一键启动**：双击根目录下的 **`启动矩阵指纹工作台.bat`**（或 `App\MatrixDesk.exe`）。  
-   *注：首次运行若弹出 Windows SmartScreen 蓝色提示框，点击 **「更多信息」 → 「仍要运行」** 即可。*
-3. **新建独立电脑环境**：点击右上角 **「新建环境」**（支持单建或批量创建）→ 填入你的独立代理 IP（HTTP / HTTPS / SOCKS5）→ 点击 **「开启」**，每个窗口就像一台全新的独立实体电脑，适合跨境社媒多号矩阵养号与跨境电商店铺多开隔离。
+### 🚀 三端 3 步极速上手（零基础 30 秒开跑）
+
+- **🍎 macOS（M1–M5 苹果电脑，暂不支持 Intel 老款 Mac）**：解压后首次右键点击 **`一键启动-苹果Mac电脑.command` → 打开**（自动解除开源无付费证书的隔离属性，并以同级 `Data/` 目录纯本地绿色运行）。
+- **🐧 Linux（x86_64 桌面）**：解压 `tar -xzf YaGe-MatrixDesk-v1.1.0-Linux-x64.tar.gz` 后进入目录运行 **`./start-matrixdesk-linux.sh`**（自动检测并适配 Ubuntu 24.04 AppArmor 沙箱策略）。
+- **🪟 Windows 10/11**：解压到非 C 盘目录（如 `D:\YaGe-MatrixDesk-Win64`，零占 C 盘），双击 **`启动电脑矩阵指纹工作台.bat`**（首次若弹 Windows 蓝色保护框，点「更多信息」→「仍要运行」）。
+
+进入软件后：先在左侧 **「代理管理」** 添加你的独立代理 IP（HTTP / HTTPS / SOCKS5），再点右上角 **「新建环境」** —— 系统每次都会从本平台 **1,000 套真实硬件指纹库** 中全库去重分配一台「全新独立电脑」！
 
 ---
 
