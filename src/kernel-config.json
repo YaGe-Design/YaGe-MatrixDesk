@@ -1,0 +1,10 @@
+{
+  "description": "MatrixDesk Pluggable Kernel Policy (Stage C - Fury 158). Auto-discovers fury-core 158 first, then fingerprint-chromium; supports per-env (envKernelOverrides) and per-platform (platformKernelOverrides) overrides, plus customKernelExe global override.",
+  "customKernelExe": "",
+  "envKernelOverrides": {},
+  "platformKernelOverrides": {},
+  "blockedMajors": [150],
+  "preferredMajors": [158, 157, 156, 151, 149, 148],
+  "enforceDeviceMemory8Seed": true,
+  "defaultDprMode": "1"
+}

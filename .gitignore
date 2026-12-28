@@ -1,0 +1,31 @@
+# Dependencies & build outputs
+node_modules/
+src/node_modules/
+dist/
+stage/
+*.asar
+*.asar.unpacked/
+
+# Runtime user data & private account profiles (NEVER commit)
+Data/
+data/
+profiles/
+backups/
+logs/
+exports/
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+extensions/matrixdesk-media-saver/config.json
+
+# Binaries & archives
+*.exe
+*.dll
+*.pak
+*.dat
+*.bin
+*.zip
+*.7z
+*.log
+.env*

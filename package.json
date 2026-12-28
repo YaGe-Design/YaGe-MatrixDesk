@@ -1,0 +1,15 @@
+{
+  "name": "yage-matrixdesk-workspace",
+  "version": "1.0.0",
+  "private": true,
+  "description": "鸭哥开源 · 矩阵指纹工作台 (YaGe MatrixDesk) 开源构建工程",
+  "scripts": {
+    "install:app": "npm --prefix src install",
+    "pack:asar": "node scripts/pack-asar.mjs"
+  },
+  "devDependencies": {
+    "@electron/asar": "^3.2.18"
+  },
+  "author": "鸭哥 (YaGe)",
+  "license": "MIT"
+}

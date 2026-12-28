@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "矩阵指纹工作台 · 媒体保存助手（零痕迹版）",
+  "version": "1.0.0",
+  "description": "零内容脚本注入，右键/点图标一键突破遮罩保存高清原图与无水印视频（TikTok/IG/FB/X/YouTube）。",
+  "permissions": [
+    "contextMenus",
+    "activeTab",
+    "scripting",
+    "downloads"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "矩阵指纹工作台 · 媒体保存助手（下载无水印视频 / 高清原图）",
+    "default_popup": "popup.html"
+  }
+}

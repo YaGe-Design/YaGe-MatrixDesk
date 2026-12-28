@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<style>
+  body { width: 280px; margin: 0; padding: 14px; font-family: "Segoe UI", "Microsoft YaHei", sans-serif; background: #fff; color: #0f172a; }
+  h3 { margin: 0 0 6px; font-size: 14px; }
+  p { margin: 0 0 12px; font-size: 11px; color: #64748b; line-height: 1.5; }
+  button { width: 100%; padding: 9px 12px; margin-bottom: 8px; border-radius: 8px; border: 1px solid #cbd5e1; background: #f8fafc; color: #0f172a; font-size: 12px; font-weight: 600; cursor: pointer; text-align: left; }
+  button.primary { background: #2563eb; border-color: #2563eb; color: #fff; }
+  button:disabled { opacity: 0.6; cursor: wait; }
+  #status { margin-top: 6px; font-size: 11px; color: #334155; word-break: break-all; min-height: 18px; }
+</style>
+</head>
+<body>
+  <h3>MatrixDesk 媒体保存助手</h3>
+  <p>零页面注入 · 支持 TikTok / IG / FB / X / YouTube 无水印视频与高清原图</p>
+  <button id="btnVid" class="primary">🎬 无水印下载当前页视频（自动匹配代理）</button>
+  <button id="btnImg">🖼️ 一键保存本页全部高清原图（穿透遮罩）</button>
+  <button id="btnDir">📂 打开本地下载目录</button>
+  <div id="status"></div>
+  <script src="popup.js"></script>
+</body>
+</html>
